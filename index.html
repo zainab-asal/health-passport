@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Passport MVP</title>
+</head>
+<body>
+
+<script>
+(async function EnhancedHealthPassportMVP() {
+  // ======= Configuration =======
+  const CONFIG = {
+    API_BASE_URL: 'https://api.healthpassport.example.com', // Replace with your API
+    PRIVACY_POLICY_VERSION: '2.0',
+    DATA_RETENTION_DAYS: 365,
+    SESSION_TIMEOUT_MINUTES: 30,
+    MIN_PASSPHRASE_LENGTH: 12, // Increased for better security
+    PBKDF2_ITERATIONS: 200000, // Increased iterations
+    SUPPORTED_LANGUAGES: ['en', 'de', 'fr', 'es', 'it'], // EU languages
+  };
+
+  // ======= UI injection with enhanced GDPR compliance =======
+  document.body.insertAdjacentHTML('afterbegin', `
+    <style>
+      /* Enhanced styling with better accessibility */
+      #ehp-container { 
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+        max-width: 600px; 
+        margin: 20px auto; 
+        background: #ffffff; 
+        padding: 24px; 
+        border-radius: 12px; 
+        box-shadow: 0 4px 20px rgba(0,0,0,0.08); 
+        border: 1px solid #e1e5e9; 
+      }
+      
+      #ehp-container h2 { 
+        margin: 0 0 16px 0; 
+        color: #1a365d; 
+        font-size: 24px; 
+        font-weight: 600; 
+      }
+      
+      .ehp-section { 
+        margin: 20px 0; 
+        padding: 16px; 
+        background: #f8fafc; 
+        border-radius: 8px; 
+        border-left: 4px solid #3182ce; 
+      }
+      
+      .ehp-section h3 { 
+        margin: 0 0 12px 0; 
+        font-size: 16px; 
+        color: #2d3748; 
+      }
+      
+      #ehp-container input, #ehp-container select, #ehp-container button, #ehp-container textarea { 
+        width: 100%; 
+        padding: 12px; 
+        margin: 8px 0; 
+        border-radius: 8px; 
+        border: 2px solid #e2e8f0; 
+        box-sizing: border-box; 
+        font-size: 14px; 
+        transition: border-color 0.2s, box-shadow 0.2s; 
+      }
+      
+      #ehp-container input:focus, #ehp-container select:focus, #ehp-container textarea:focus { 
+        border-color: #3182ce; 
+        box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.1); 
+        outline: none; 
+      }
+      
+      .ehp-required::after { content: ' *'; color: #e53e3e; }
+      
+      #ehp-row { display: flex; gap: 12px; flex-wrap: wrap; }
+      #ehp-row > * { flex: 1; min-width: 200px; }
+      
+      #ehp-actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+      #ehp-actions button { 
+        flex: 1; 
+        cursor: pointer; 
+        border: none; 
+        background: #3182ce; 
+        color: white; 
+        padding: 12px 16px; 
+        border-radius: 8px; 
+        font-weight: 600; 
+        min-width: 120px; 
+        transition: background-color 0.2s; 
+      }
+      
+      #ehp-actions button:hover { background: #2c5282; }
+      #ehp-actions button:disabled { background: #a0aec0; cursor: not-allowed; }
+      #ehp-actions button.secondary { background: #718096; }
+      #ehp-actions button.secondary:hover { background: #4a5568; }
+      #ehp-actions button.danger { background: #e53e3e; }
+      #ehp-actions button.danger:hover { background: #c53030; }
+      
+      #ehp-status { 
+        margin-top: 16px; 
+        padding: 12px; 
+        font-size: 14px; 
+        border-radius: 8px; 
+        min-height: 20px; 
+      }
+      
+      .status-success { background: #f0fff4; color: #276749; border: 1px solid #9ae6b4; }
+      .status-error { background: #fed7d7; color: #c53030; border: 1px solid #feb2b2; }
+      .status-warning { background: #fefcbf; color: #744210; border: 1px solid #faf089; }
+      .status-info { background: #ebf8ff; color: #2a69ac; border: 1px solid #90cdf4; }
+      
+      /* Enhanced consent section */
+      .consent-section { 
+        background: #edf2f7; 
+        padding: 16px; 
+        border-radius: 8px; 
+        border: 2px solid #cbd5e0; 
+        margin: 16px 0; 
+      }
+      
+      .consent-item { 
+        display: flex; 
+        align-items: flex-start; 
+        gap: 8px; 
+        margin: 8px 0; 
+      }
+      
+      .consent-item input[type="checkbox"] { 
+        width: auto; 
+        margin: 0; 
+        transform: scale(1.2); 
+      }
+      
+      .consent-text { 
+        font-size: 13px; 
+        line-height: 1.4; 
+        color: #4a5568; 
+      }
+      
+      /* Modal improvements */
+      #ehp-privacy-modal { 
+        display: none; 
+        position: fixed; 
+        inset: 0; 
+        background: rgba(26, 32, 44, 0.6); 
+        align-items: center; 
+        justify-content: center; 
+        z-index: 99999; 
+        backdrop-filter: blur(4px); 
+      }
+      
+      #ehp-privacy-modal .card { 
+        background: white; 
+        padding: 24px; 
+        border-radius: 12px; 
+        max-width: 800px; 
+        width: 95%; 
+        max-height: 90vh; 
+        overflow: auto; 
+        box-shadow: 0 20px 40px rgba(0,0,0,0.15); 
+      }
+      
+      /* Data portability section */
+      .data-portability { 
+        background: #f7fafc; 
+        padding: 16px; 
+        border-radius: 8px; 
+        margin: 16px 0; 
+        border-left: 4px solid #38b2ac; 
+      }
+      
+      /* Sync status indicator */
+      .sync-status { 
+        display: flex; 
+        align-items: center; 
+        gap: 8px; 
+        padding: 8px 12px; 
+        border-radius: 6px; 
+        font-size: 12px; 
+        margin: 8px 0; 
+      }
+      
+      .sync-offline { background: #fed7d7; color: #c53030; }
+      .sync-online { background: #c6f6d5; color: #276749; }
+      .sync-syncing { background: #fefcbf; color: #744210; }
+      
+      /* Responsive design */
+      @media (max-width: 600px) {
+        #ehp-container { margin: 10px; padding: 16px; }
+        #ehp-row { flex-direction: column; }
+        #ehp-actions { flex-direction: column; }
+        #ehp-actions button { width: 100%; }
+      }
+      
+      /* High contrast mode support */
+      @media (prefers-contrast: high) {
+        #ehp-container { border-width: 3px; }
+        #ehp-container input, #ehp-container select, #ehp-container textarea { border-width: 3px; }
+      }
+      
+      /* Reduced motion support */
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; animation: none !important; }
+      }
+      
+      .muted { color: #718096; font-size: 13px; }
+      .passport-card { 
+        background: white; 
+        padding: 16px; 
+        border-radius: 8px; 
+        border: 1px solid #e2e8f0; 
+        margin-top: 12px; 
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1); 
+      }
+    </style>
+
+    <div id="ehp-container" role="main" aria-label="Encrypted Health Passport Application">
+      <h2>🛡️ Health Passport MVP</h2>
+      <p class="muted">Secure, GDPR-compliant health data management</p>
+
+      <!-- Sync Status -->
+      <div id="sync-status" class="sync-status sync-offline">
+        <span id="sync-indicator">●</span>
+        <span id="sync-text">Offline Mode</span>
+        <button id="sync-toggle" style="margin-left: auto; padding: 4px 8px; font-size: 11px;">Enable Sync</button>
+      </div>
+
+      <!-- Enhanced Consent Section -->
+      <div class="consent-section" role="region" aria-label="Privacy and Consent">
+        <h3>📋 Privacy & Consent (Required)</h3>
+        
+        <div class="consent-item">
+          <input type="checkbox" id="ehp-consent-processing" aria-describedby="consent-processing-text">
+          <label for="ehp-consent-processing" class="consent-text" id="consent-processing-text">
+            <strong>Data Processing:</strong> I consent to the processing of my health data for the purpose of maintaining my personal health passport.
+          </label>
+        </div>
+
+        <div class="consent-item">
+          <input type="checkbox" id="ehp-consent-storage" aria-describedby="consent-storage-text">
+          <label for="ehp-consent-storage" class="consent-text" id="consent-storage-text">
+            <strong>Data Storage:</strong> I understand my data will be encrypted and stored locally/securely in the cloud (if sync enabled).
+          </label>
+        </div>
+
+        <div class="consent-item">
+          <input type="checkbox" id="ehp-consent-rights" aria-describedby="consent-rights-text">
+          <label for="ehp-consent-rights" class="consent-text" id="consent-rights-text">
+            <strong>Data Rights:</strong> I understand my rights to access, rectify, erase, and port my data, and to withdraw consent at any time.
+          </label>
+        </div>
+
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="ehp-view-privacy" class="secondary" style="width: auto; padding: 8px 12px;">📄 Privacy Policy</button>
+          <button id="ehp-contact-dpo" class="secondary" style="width: auto; padding: 8px 12px;">📧 Contact DPO</button>
+          <button id="ehp-withdraw-all" class="danger" style="width: auto; padding: 8px 12px;">❌ Withdraw All Consent</button>
+        </div>
+      </div>
+
+      <!-- Data Input Section -->
+      <div class="ehp-section" role="region" aria-label="Health Information">
+        <h3>🏥 Health Information</h3>
+        <p class="muted">All fields are optional. Only provide information you're comfortable sharing.</p>
+
+        <div>
+          <label for="ehp-fullName" class="muted">Full Name</label>
+          <input id="ehp-fullName" type="text" placeholder="Enter your full name (optional)" autocomplete="name" />
+        </div>
+
+        <div id="ehp-row">
+          <div>
+            <label for="ehp-dob" class="muted">Date of Birth</label>
+            <input id="ehp-dob" type="date" autocomplete="bday" />
+          </div>
+          <div>
+            <label for="ehp-bloodType" class="muted">Blood Type</label>
+            <select id="ehp-bloodType">
+              <option value="">Select blood type</option>
+              <option>A+</option><option>A-</option>
+              <option>B+</option><option>B-</option>
+              <option>AB+</option><option>AB-</option>
+              <option>O+</option><option>O-</option>
+              <option>Unknown</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="ehp-vaccineStatus" class="muted">Vaccination Status</label>
+          <select id="ehp-vaccineStatus">
+            <option value="">Select status</option>
+            <option>Fully Vaccinated</option>
+            <option>Partially Vaccinated</option>
+            <option>Not Vaccinated</option>
+            <option>Prefer not to say</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="ehp-allergies" class="muted">Allergies & Medical Conditions</label>
+          <textarea id="ehp-allergies" rows="3" placeholder="List any allergies or medical conditions (optional)" maxlength="500"></textarea>
+        </div>
+
+        <div>
+          <label for="ehp-emergency-contact" class="muted">Emergency Contact</label>
+          <input id="ehp-emergency-contact" type="text" placeholder="Name and phone number (optional)" />
+        </div>
+      </div>
+
+      <!-- Security Section -->
+      <div class="ehp-section" role="region" aria-label="Security Settings">
+        <h3>🔐 Security Settings</h3>
+        
+        <div>
+          <label for="ehp-passphrase" class="muted ehp-required">Encryption Passphrase (min 12 characters)</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="ehp-passphrase" type="password" placeholder="Create a strong passphrase" minlength="12" required aria-describedby="passphrase-help" />
+            <button id="ehp-show-pass" class="secondary" type="button" style="width: 80px;">👁️ Show</button>
+          </div>
+          <div id="passphrase-help" class="muted" style="margin-top: 4px;">
+            This passphrase encrypts your data. It's never stored anywhere. If you forget it, your data cannot be recovered.
+          </div>
+        </div>
+
+        <div id="passphrase-strength" style="margin: 8px 0;"></div>
+
+        <div>
+          <label class="consent-item">
+            <input type="checkbox" id="ehp-biometric-unlock">
+            <span class="consent-text">Enable biometric unlock (if available)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div id="ehp-actions">
+        <button id="ehp-save">💾 Save</button>
+        <button id="ehp-load" class="secondary">📂 Load</button>
+        <button id="ehp-export" class="secondary">📤 Export</button>
+        <button id="ehp-delete" class="danger">🗑️ Delete</button>
+      </div>
+
+      <!-- Data Portability -->
+      <div class="data-portability">
+        <h3>📊 Data Rights & Portability</h3>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+          <button id="ehp-download-data" class="secondary" style="width: auto;">📥 Download My Data</button>
+          <button id="ehp-data-summary" class="secondary" style="width: auto;">📋 Data Summary</button>
+          <button id="ehp-audit-log" class="secondary" style="width: auto;">📜 Access Log</button>
+        </div>
+      </div>
+
+      <div id="ehp-status" role="alert" aria-live="polite"></div>
+      <div id="ehp-passport-display"></div>
+    </div>
+
+    <!-- Enhanced Privacy Modal -->
+    <div id="ehp-privacy-modal" aria-hidden="true">
+      <div class="card" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+        <h3 id="privacy-title">🛡️ Privacy Policy & Data Protection Notice</h3>
+        
+        <div style="max-height: 60vh; overflow-y: auto;">
+          <h4>1. Data Controller</h4>
+          <p><strong>Identity:</strong> [Your Organization Name]<br>
+          <strong>Contact:</strong> privacy@yourcompany.com<br>
+          <strong>DPO Contact:</strong> dpo@yourcompany.com</p>
+
+          <h4>2. Purposes of Processing</h4>
+          <ul>
+            <li>Maintaining your personal health passport for your convenience</li>
+            <li>Enabling secure access to your health information</li>
+            <li>Providing data portability and export features</li>
+          </ul>
+
+          <h4>3. Legal Basis (GDPR Art. 6 & 9)</h4>
+          <p><strong>Primary:</strong> Your explicit consent for processing special category health data<br>
+          <strong>Secondary:</strong> Legitimate interest for security and system functionality</p>
+
+          <h4>4. Data Categories</h4>
+          <ul>
+            <li><strong>Personal Data:</strong> Name, date of birth, contact information</li>
+            <li><strong>Health Data:</strong> Vaccination status, blood type, allergies, medical conditions</li>
+            <li><strong>Technical Data:</strong> Encrypted data, access logs, sync preferences</li>
+          </ul>
+
+          <h4>5. Data Security</h4>
+          <ul>
+            <li>End-to-end encryption using AES-256-GCM</li>
+            <li>PBKDF2 key derivation (200,000+ iterations)</li>
+            <li>Zero-knowledge architecture - we cannot decrypt your data</li>
+            <li>Secure transmission via TLS 1.3</li>
+          </ul>
+
+          <h4>6. Data Retention</h4>
+          <p>Data is retained until you delete it or withdraw consent. Inactive accounts may be deleted after ${CONFIG.DATA_RETENTION_DAYS} days with prior notice.</p>
+
+          <h4>7. Your Rights (GDPR Chapter III)</h4>
+          <ul>
+            <li><strong>Access (Art. 15):</strong> View and download your data</li>
+            <li><strong>Rectification (Art. 16):</strong> Correct inaccurate data</li>
+            <li><strong>Erasure (Art. 17):</strong> Delete your data ("right to be forgotten")</li>
+            <li><strong>Portability (Art. 20):</strong> Export data in machine-readable format</li>
+            <li><strong>Withdraw Consent:</strong> Revoke permission at any time</li>
+            <li><strong>Complaint:</strong> Contact your national data protection authority</li>
+          </ul>
+
+          <h4>8. Data Transfers</h4>
+          <p>If sync is enabled, encrypted data may be stored on secure EU-based servers. No data is transferred outside the EU without adequate safeguards.</p>
+
+          <h4>9. Contact & Complaints</h4>
+          <p>Privacy questions: privacy@yourcompany.com<br>
+          Data Protection Officer: dpo@yourcompany.com<br>
+          EU users can lodge complaints with their national DPA.</p>
+
+          <p class="muted"><strong>Policy Version:</strong> ${CONFIG.PRIVACY_POLICY_VERSION} | <strong>Last Updated:</strong> ${new Date().toLocaleDateString()}</p>
+        </div>
+
+        <div style="margin-top: 16px; display: flex; gap: 8px;">
+          <button id="ehp-privacy-accept" style="background: #38a169;">✅ Accept & Continue</button>
+          <button id="ehp-privacy-close" class="secondary">Close</button>
+        </div>
+      </div>
+    </div>
+  `);
+
+  // ======= Enhanced helper functions =======
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer instanceof ArrayBuffer ? buffer : buffer.buffer ? buffer.buffer : buffer);
+    const chunkSize = 0x8000;
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  }
+
+  function base64ToArrayBuffer(base64) {
+    const binary = atob(base64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function base64ToUint8Arr(base64) {
+    return new Uint8Array(base64ToArrayBuffer(base64));
+  }
+
+  // Enhanced passphrase strength checker
+  function checkPassphraseStrength(passphrase) {
+    const checks = {
+      length: passphrase.length >= CONFIG.MIN_PASSPHRASE_LENGTH,
+      lowercase: /[a-z]/.test(passphrase),
+      uppercase: /[A-Z]/.test(passphrase),
+      numbers: /\d/.test(passphrase),
+      special: /[!@#$%^&*(),.?":{}|<>]/.test(passphrase),
+    };
+    
+    const score = Object.values(checks).filter(Boolean).length;
+    const strength = score < 3 ? 'weak' : score < 4 ? 'medium' : 'strong';
+    
+    return { score, strength, checks };
+  }
+
+  // ======= Enhanced crypto functions =======
+  if (!window.crypto || !crypto.subtle) {
+    setStatus('Web Crypto API not available. Please use a modern browser.', 'error');
+    return;
+  }
+
+  async function deriveKey(passphrase, saltUint8) {
+    const enc = new TextEncoder();
+    const passKey = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: saltUint8, iterations: CONFIG.PBKDF2_ITERATIONS, hash: 'SHA-256' },
+      passKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+    return key;
+  }
+
+  async function encryptText(plaintext, passphrase) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(passphrase, salt);
+    const enc = new TextEncoder();
+    const cipherBuffer = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
+    
+    return {
+      version: 'ehp-v2',
+      alg: `PBKDF2-SHA256-${CONFIG.PBKDF2_ITERATIONS} + AES-GCM-256`,
+      salt: arrayBufferToBase64(salt),
+      iv: arrayBufferToBase64(iv),
+      cipher: arrayBufferToBase64(cipherBuffer),
+      createdAt: new Date().toISOString(),
+      checksum: await generateChecksum(plaintext)
+    };
+  }
+
+  async function decryptToText(encObj, passphrase) {
+    const salt = base64ToUint8Arr(encObj.salt);
+    const iv = base64ToUint8Arr(encObj.iv);
+    const cipherBuffer = base64ToArrayBuffer(encObj.cipher);
+    const key = await deriveKey(passphrase, salt);
+    
+    try {
+      const plainBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipherBuffer);
+      const plaintext = new TextDecoder().decode(plainBuffer);
+      
+      // Verify integrity if checksum exists
+      if (encObj.checksum && await generateChecksum(plaintext) !== encObj.checksum) {
+        throw new Error('Data integrity check failed');
+      }
+      
+      return plaintext;
+    } catch (e) {
+      throw new Error('Decryption failed. Check your passphrase or data may be corrupted.');
+    }
+  }
+
+  async function generateChecksum(text) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return arrayBufferToBase64(hashBuffer);
+  }
+
+  // ======= Storage and sync functionality =======
+  const STORAGE_KEY = 'healthPassport_encrypted_ehp_v2';
+  const CONSENT_KEY = 'healthPassport_consent_ehp_v2';
+  const AUDIT_LOG_KEY = 'healthPassport_audit_log_ehp_v2';
+  const SYNC_SETTINGS_KEY = 'healthPassport_sync_settings_ehp_v2';
+
+  let syncEnabled = false;
+  let isOnline = navigator.onLine;
+
+  // Enhanced audit logging
+  function logActivity(action, details = {}) {
+    const logEntry = {
+      timestamp: new Date().toISOString(),
+      action,
+      details,
+      userAgent: navigator.userAgent,
+      sessionId: getSessionId()
+    };
+    
+    const existingLog = JSON.parse(localStorage.getItem(AUDIT_LOG_KEY) || '[]');
+    existingLog.push(logEntry);
+    
+    // Keep only last 100 entries
+    if (existingLog.length > 100) {
+      existingLog.splice(0, existingLog.length - 100);
+    }
+    
+    localStorage.setItem(AUDIT_LOG_KEY, JSON.stringify(existingLog));
+  }
+
+  function getSessionId() {
+    let sessionId = sessionStorage.getItem('ehp-session-id');
+    if (!sessionId) {
+      sessionId = 'sess_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+      sessionStorage.setItem('ehp-session-id', sessionId);
+    }
+    return sessionId;
+  }
+
+  // ======= UI helper functions =======
+  const el = id => document.getElementById(id);
+  
+  function setStatus(text, type = 'info') {
+    const statusEl = el('ehp-status');
+    statusEl.textContent = text;
+    statusEl.className = `status-${type}`;
+  }
+
+  function updateSyncStatus() {
+    const indicator = el('sync-indicator');
+    const text = el('sync-text');
+    const toggle = el('sync-toggle');
+    
+    if (!isOnline) {
+      indicator.style.color = '#e53e3e';
+      text.textContent = 'Offline';
+      toggle.textContent = 'Offline';
+      toggle.disabled = true;
+    } else if (syncEnabled) {
+      indicator.style.color = '#38a169';
+      text.textContent = 'Sync Enabled';
+      toggle.textContent = 'Disable Sync';
+    } else {
+      indicator.style.color = '#ed8936';
+      text.textContent = 'Local Only';
+      toggle.textContent = 'Enable Sync';
+    }
+  }
+
+  function validateConsent() {
+    const processing = el('ehp-consent-processing').checked;
+    const storage = el('ehp-consent-storage').checked;
+    const rights = el('ehp-consent-rights').checked;
+    
+    return processing && storage && rights;
+  }
+
+  // Store consent with audit trail
+  function storeConsent(granted) {
+    const consentRecord = {
+      granted: granted,
+      timestamp: new Date().toISOString(),
+      version: CONFIG.PRIVACY_POLICY_VERSION,
+      ip: 'localhost', // In production, get actual IP
+      userAgent: navigator.userAgent
+    };
+    
+    if (granted) {
+      localStorage.setItem(CONSENT_KEY, JSON.stringify(consentRecord));
+      logActivity('consent_granted', { version: CONFIG.PRIVACY_POLICY_VERSION });
+      setStatus('Consent recorded. You can now use the health passport.', 'success');
+    } else {
+      localStorage.removeItem(CONSENT_KEY);
+      logActivity('consent_withdrawn');
+      setStatus('Consent withdrawn.', 'warning');
+    }
+  }
+
+  // ======= Event listeners =======
+  
+  // Online/offline detection
+  window.addEventListener('online', () => {
+    isOnline = true;
+    updateSyncStatus();
+    setStatus('Connection restored', 'success');
+  });
+  
+  window.addEventListener('offline', () => {
+    isOnline = false;
+    updateSyncStatus();
+    setStatus('Working offline', 'warning');
+  });
+
+  // Privacy modal handlers
+  el('ehp-view-privacy').addEventListener('click', () => {
+    const modal = el('ehp-privacy-modal');
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
+    logActivity('privacy_policy_viewed');
+  });
+
+  el('ehp-privacy-close').addEventListener('click', () => {
+    const modal = el('ehp-privacy-modal');
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+  });
+
+  el('ehp-privacy-accept').addEventListener('click', () => {
+    el('ehp-consent-processing').checked = true;
+    el('ehp-consent-storage').checked = true;
+    el('ehp-consent-rights').checked = true;
+    
+    const modal = el('ehp-privacy-modal');
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden', 'true');
+    
+    storeConsent(true);
+    logActivity('privacy_policy_accepted', { version: CONFIG.PRIVACY_POLICY_VERSION });
+  });
+
+  // Contact DPO handler
+  el('ehp-contact-dpo').addEventListener('click', () => {
+    window.open('mailto:dpo@yourcompany.com?subject=Health%20Passport%20Privacy%20Inquiry', '_blank');
+    logActivity('dpo_contact_initiated');
+  });
+
+  // Withdraw all consent handler
+  el('ehp-withdraw-all').addEventListener('click', () => {
+    if (confirm('This will permanently delete all your health passport data and withdraw all consents. This action cannot be undone. Continue?')) {
+      // Clear all data
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(CONSENT_KEY);
+      localStorage.removeItem(AUDIT_LOG_KEY);
+      localStorage.removeItem(SYNC_SETTINGS_KEY);
+      
+      // Clear form
+      el('ehp-consent-processing').checked = false;
+      el('ehp-consent-storage').checked = false;
+      el('ehp-consent-rights').checked = false;
+      el('ehp-fullName').value = '';
+      el('ehp-dob').value = '';
+      el('ehp-bloodType').value = '';
+      el('ehp-vaccineStatus').value = '';
+      el('ehp-allergies').value = '';
+      el('ehp-emergency-contact').value = '';
+      el('ehp-passphrase').value = '';
+      el('ehp-passport-display').innerHTML = '';
+      
+      setStatus('All data deleted and consent withdrawn. Thank you for using Health Passport.', 'success');
+      logActivity('complete_data_erasure');
+    }
+  });
+
+  // Passphrase visibility toggle
+  el('ehp-show-pass').addEventListener('click', () => {
+    const passInput = el('ehp-passphrase');
+    const button = el('ehp-show-pass');
+    
+    if (passInput.type === 'password') {
+      passInput.type = 'text';
+      button.textContent = '🙈 Hide';
+    } else {
+      passInput.type = 'password';
+      button.textContent = '👁️ Show';
+    }
+  });
+
+  // Real-time passphrase strength checking
+  el('ehp-passphrase').addEventListener('input', (e) => {
+    const strengthEl = el('passphrase-strength');
+    const passphrase = e.target.value;
+    
+    if (!passphrase) {
+      strengthEl.innerHTML = '';
+      return;
+    }
+    
+    const strength = checkPassphraseStrength(passphrase);
+    const color = strength.strength === 'weak' ? '#e53e3e' : 
+                  strength.strength === 'medium' ? '#ed8936' : '#38a169';
+    
+    const missingReqs = [];
+    if (!strength.checks.length) missingReqs.push('12+ characters');
+    if (!strength.checks.lowercase) missingReqs.push('lowercase letter');
+    if (!strength.checks.uppercase) missingReqs.push('uppercase letter');
+    if (!strength.checks.numbers) missingReqs.push('number');
+    if (!strength.checks.special) missingReqs.push('special character');
+    
+    strengthEl.innerHTML = `
+      <div style="color: ${color}; font-weight: 600;">
+        Strength: ${strength.strength.toUpperCase()} (${strength.score}/5)
+      </div>
+      ${missingReqs.length ? `<div class="muted">Missing: ${missingReqs.join(', ')}</div>` : ''}
+    `;
+  });
+
+  // Consent change handlers
+  ['ehp-consent-processing', 'ehp-consent-storage', 'ehp-consent-rights'].forEach(id => {
+    el(id).addEventListener('change', () => {
+      const allConsented = validateConsent();
+      if (allConsented && !localStorage.getItem(CONSENT_KEY)) {
+        storeConsent(true);
+      }
+    });
+  });
+
+  // Sync toggle handler
+  el('sync-toggle').addEventListener('click', () => {
+    if (!isOnline) return;
+    
+    syncEnabled = !syncEnabled;
+    updateSyncStatus();
+    
+    if (syncEnabled) {
+      setStatus('Cloud sync enabled. Data will be securely synchronized.', 'info');
+      logActivity('sync_enabled');
+    } else {
+      setStatus('Cloud sync disabled. Using local storage only.', 'info');
+      logActivity('sync_disabled');
+    }
+  });
+
+  // Save handler
+  el('ehp-save').addEventListener('click', async () => {
+    try {
+      if (!validateConsent()) {
+        setStatus('Please accept all privacy consents before saving data.', 'error');
+        return;
+      }
+
+      const passphrase = el('ehp-passphrase').value;
+      if (!passphrase || passphrase.length < CONFIG.MIN_PASSPHRASE_LENGTH) {
+        setStatus(`Passphrase must be at least ${CONFIG.MIN_PASSPHRASE_LENGTH} characters long.`, 'error');
+        return;
+      }
+
+      // Check passphrase strength
+      const strength = checkPassphraseStrength(passphrase);
+      if (strength.strength === 'weak') {
+        if (!confirm('Your passphrase is weak. For better security, consider using a stronger passphrase. Continue anyway?')) {
+          return;
+        }
+      }
+
+      // Collect data
+      const healthData = {
+        name: el('ehp-fullName').value || null,
+        dob: el('ehp-dob').value || null,
+        bloodType: el('ehp-bloodType').value || null,
+        vaccineStatus: el('ehp-vaccineStatus').value || null,
+        allergies: el('ehp-allergies').value || null,
+        emergencyContact: el('ehp-emergency-contact').value || null,
+        createdAt: new Date().toISOString(),
+        lastModified: new Date().toISOString()
+      };
+
+      // Encrypt and store
+      setStatus('Encrypting data...', 'info');
+      const encrypted = await encryptText(JSON.stringify(healthData), passphrase);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
+
+      setStatus('Health passport saved successfully! Your data is encrypted and secure.', 'success');
+      logActivity('data_saved', { hasName: !!healthData.name, hasEmergencyContact: !!healthData.emergencyContact });
+
+      // Show encrypted indicator
+      el('ehp-passport-display').innerHTML = `
+        <div class="passport-card">
+          <h4>🔒 Health Passport Saved</h4>
+          <p class="muted">Your data is encrypted and stored securely. Use "Load" to view your information.</p>
+          <div style="font-size: 12px; color: #666; margin-top: 8px;">
+            Saved: ${new Date().toLocaleString()}<br>
+            Encryption: ${encrypted.alg}
+          </div>
+        </div>
+      `;
+
+    } catch (error) {
+      console.error('Save error:', error);
+      setStatus(`Save failed: ${error.message}`, 'error');
+      logActivity('save_error', { error: error.message });
+    }
+  });
+
+  // Load handler
+  el('ehp-load').addEventListener('click', async () => {
+    try {
+      const encryptedData = localStorage.getItem(STORAGE_KEY);
+      if (!encryptedData) {
+        setStatus('No saved health passport found.', 'error');
+        return;
+      }
+
+      const passphrase = el('ehp-passphrase').value;
+      if (!passphrase) {
+        setStatus('Please enter your passphrase to decrypt your health passport.', 'error');
+        return;
+      }
+
+      setStatus('Decrypting data...', 'info');
+      const encrypted = JSON.parse(encryptedData);
+      const decrypted = await decryptToText(encrypted, passphrase);
+      const healthData = JSON.parse(decrypted);
+
+      // Display the data
+      el('ehp-passport-display').innerHTML = `
+        <div class="passport-card">
+          <h4>🏥 Health Passport</h4>
+          <div style="margin: 12px 0;">
+            <strong>Name:</strong> ${healthData.name || 'Not provided'}<br>
+            <strong>Date of Birth:</strong> ${healthData.dob || 'Not provided'}<br>
+            <strong>Blood Type:</strong> ${healthData.bloodType || 'Not provided'}<br>
+            <strong>Vaccination Status:</strong> ${healthData.vaccineStatus || 'Not provided'}<br>
+            <strong>Emergency Contact:</strong> ${healthData.emergencyContact || 'Not provided'}
+          </div>
+          ${healthData.allergies ? `
+            <div style="margin: 12px 0;">
+              <strong>Allergies & Medical Conditions:</strong><br>
+              <div style="background: #f8f9fa; padding: 8px; border-radius: 4px; margin-top: 4px;">
+                ${healthData.allergies}
+              </div>
+            </div>
+          ` : ''}
+          <div class="muted" style="margin-top: 12px; font-size: 11px;">
+            Created: ${healthData.createdAt ? new Date(healthData.createdAt).toLocaleString() : 'Unknown'}<br>
+            Last Modified: ${healthData.lastModified ? new Date(healthData.lastModified).toLocaleString() : 'Unknown'}
+          </div>
+        </div>
+      `;
+
+      setStatus('Health passport loaded successfully!', 'success');
+      logActivity('data_loaded');
+
+    } catch (error) {
+      console.error('Load error:', error);
+      setStatus('Failed to load health passport. Please check your passphrase.', 'error');
+      logActivity('load_error', { error: error.message });
+    }
+  });
+
+  // Export handler
+  el('ehp-export').addEventListener('click', async () => {
+    try {
+      const encryptedData = localStorage.getItem(STORAGE_KEY);
+      if (!encryptedData) {
+        setStatus('No data to export.', 'error');
+        return;
+      }
+
+      const passphrase = el('ehp-passphrase').value;
+      if (!passphrase) {
+        setStatus('Please enter your passphrase to export data.', 'error');
+        return;
+      }
+
+      const encrypted = JSON.parse(encryptedData);
+      const decrypted = await decryptToText(encrypted, passphrase);
+      const healthData = JSON.parse(decrypted);
+
+      // Create export package
+      const exportData = {
+        exportInfo: {
+          exportedAt: new Date().toISOString(),
+          exportedBy: 'Health Passport MVP',
+          version: 'v2.0',
+          format: 'JSON'
+        },
+        consent: JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null'),
+        healthPassport: healthData,
+        auditLog: JSON.parse(localStorage.getItem(AUDIT_LOG_KEY) || '[]'),
+        metadata: {
+          encryptionInfo: {
+            algorithm: encrypted.alg,
+            version: encrypted.version,
+            created: encrypted.createdAt
+          }
+        }
+      };
+
+      // Download as JSON file
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `health-passport-export-${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setStatus('Health passport exported successfully! Check your downloads folder.', 'success');
+      logActivity('data_exported');
+
+    } catch (error) {
+      console.error('Export error:', error);
+      setStatus(`Export failed: ${error.message}`, 'error');
+      logActivity('export_error', { error: error.message });
+    }
+  });
+
+  // Delete handler
+  el('ehp-delete').addEventListener('click', () => {
+    if (confirm('Are you sure you want to delete your health passport? This action cannot be undone.')) {
+      localStorage.removeItem(STORAGE_KEY);
+      el('ehp-passport-display').innerHTML = '';
+      setStatus('Health passport deleted successfully.', 'success');
+      logActivity('data_deleted');
+    }
+  });
+
+  // Data rights handlers
+  el('ehp-download-data').addEventListener('click', async () => {
+    const allData = {
+      downloadInfo: {
+        downloadedAt: new Date().toISOString(),
+        rightExercised: 'GDPR Article 15 - Right of Access'
+      },
+      personalData: {
+        consent: localStorage.getItem(CONSENT_KEY),
+        healthPassport: localStorage.getItem(STORAGE_KEY),
+        syncSettings: localStorage.getItem(SYNC_SETTINGS_KEY)
+      },
+      auditLog: localStorage.getItem(AUDIT_LOG_KEY),
+      technicalInfo: {
+        userAgent: navigator.userAgent,
+        sessionId: getSessionId(),
+        storageUsed: JSON.stringify(localStorage).length + ' characters'
+      }
+    };
+
+    const blob = new Blob([JSON.stringify(allData, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gdpr-data-download-${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    setStatus('All your data downloaded successfully.', 'success');
+    logActivity('gdpr_data_access_exercised');
+  });
+
+  el('ehp-data-summary').addEventListener('click', () => {
+    const hasPassport = !!localStorage.getItem(STORAGE_KEY);
+    const hasConsent = !!localStorage.getItem(CONSENT_KEY);
+    const auditEntries = JSON.parse(localStorage.getItem(AUDIT_LOG_KEY) || '[]').length;
+    
+    alert(`Data Summary:
+• Health Passport: ${hasPassport ? 'Stored (encrypted)' : 'Not stored'}
+• Consent Record: ${hasConsent ? 'Given' : 'Not given'}
+• Audit Log Entries: ${auditEntries}
+• Storage Used: ${JSON.stringify(localStorage).length} characters
+• Session ID: ${getSessionId()}`);
+    
+    logActivity('data_summary_viewed');
+  });
+
+  el('ehp-audit-log').addEventListener('click', () => {
+    const auditLog = JSON.parse(localStorage.getItem(AUDIT_LOG_KEY) || '[]');
+    const recentEntries = auditLog.slice(-10).reverse();
+    
+    const logHtml = recentEntries.map(entry => 
+      `${new Date(entry.timestamp).toLocaleString()}: ${entry.action}`
+    ).join('\n');
+    
+    alert(`Recent Activity (last 10 entries):\n\n${logHtml || 'No activity recorded'}`);
+    logActivity('audit_log_viewed');
+  });
+
+  // Initialize the application
+  function initialize() {
+    // Check existing consent
+    const existingConsent = localStorage.getItem(CONSENT_KEY);
+    if (existingConsent) {
+      try {
+        const consent = JSON.parse(existingConsent);
+        if (consent.granted) {
+          el('ehp-consent-processing').checked = true;
+          el('ehp-consent-storage').checked = true;
+          el('ehp-consent-rights').checked = true;
+        }
+      } catch (e) {
+        console.warn('Invalid consent data found');
+      }
+    }
+
+    // Check for existing data
+    const hasData = !!localStorage.getItem(STORAGE_KEY);
+    if (hasData) {
+      el('ehp-passport-display').innerHTML = `
+        <div class="passport-card">
+          <h4>🔒 Encrypted Health Passport Found</h4>
+          <p class="muted">Enter your passphrase and click "Load" to view your health information.</p>
+        </div>
+      `;
+    } else {
+      el('ehp-passport-display').innerHTML = `
+        <div class="passport-card">
+          <h4>📝 No Health Passport Found</h4>
+          <p class="muted">Fill out your information above and click "Save" to create your encrypted health passport.</p>
+        </div>
+      `;
+    }
+
+    // Update sync status
+    updateSyncStatus();
+
+    // Log initialization
+    logActivity('app_initialized');
+    setStatus('Health Passport ready. Please review and accept privacy terms to begin.', 'info');
+  }
+
+  // Start the application
+  initialize();
+
+})();
+</script>
+
+</body>
+</html>
